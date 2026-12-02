@@ -132,7 +132,7 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
   <div class="overlay" id="startPanel">
     <div class="panel">
       <h1>乘法打地鼠 🔨</h1>
-      <p class="sub">地鼠會舉著算式冒出來，看清楚再打！</p>
+      <p class="sub">地鼠會舉著算式冒出來，只打算式正確的！</p>
       <p class="label">要玩哪幾個乘數？</p>
       <div class="chips" id="chips"></div>
       <div class="quick">
@@ -140,12 +140,6 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
         <button class="small" type="button" data-set="2-5">2–5</button>
         <button class="small" type="button" data-set="6-9">6–9</button>
         <button class="small" type="button" data-set="">全不選</button>
-      </div>
-      <p class="label">要打哪一種？</p>
-      <div class="modes">
-        <button class="mode" type="button" data-mode="right" aria-pressed="true"><b>打正確的</b><small>找出對的算式</small></button>
-        <button class="mode" type="button" data-mode="wrong" aria-pressed="false"><b>打錯誤的</b><small>抓出算錯的</small></button>
-        <button class="mode" type="button" data-mode="mix" aria-pressed="false"><b>輪流換</b><small>每 15 秒換一次</small></button>
       </div>
       <p class="label">速度</p>
       <div class="modes">
@@ -155,7 +149,7 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
       </div>
       <button class="go" id="btnStart" type="button">開始</button>
       <p class="msg" id="startMsg"></p>
-      <div class="how">60 秒內，打對加 10 分；打錯扣 5 分，會告訴你正確答案。木牌寫什麼就打什麼，看清楚再出手！</div>
+      <div class="how">60 秒內，打對加 10 分；打到算錯的地鼠扣 5 分，會告訴你正確答案。看清楚再出手！</div>
       <p class="best">最高分 <b id="bestShow">0</b></p>
     </div>
   </div>
@@ -201,10 +195,10 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
   const GAME_SEC = 60, SWITCH_SEC = 15, HOLES = 9;
 
   let selected = new Set(store.get('wm_tables', [2,3,4,5,6,7,8,9]));
-  let mode = store.get('wm_mode', 'right');
+  const mode = 'right';   // 只有「打算式正確的地鼠」
   let speedSet = store.get('wm_speed', 'normal');
   let soundOn = store.get('wm_sound', true);
-  const bestKey = () => 'wm_best_' + mode + '_' + speedSet;
+  const bestKey = () => 'wm_best_' + speedSet;
 
   /* ── 設定 ── */
   function drawChips(){
@@ -223,11 +217,9 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
     drawChips();
   });
   function drawModes(){
-    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
     document.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-pressed', b.dataset.speed === speedSet));
     $('bestShow').textContent = store.get(bestKey(), 0);
   }
-  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; drawModes(); });
   document.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { speedSet = b.dataset.speed; drawModes(); });
   const setSoundIcon = () => { $('btnSound').textContent = soundOn ? '🔊' : '🔇'; };
   setSoundIcon();
@@ -377,10 +369,10 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
   function start(){
     if (!selected.size){ $('startMsg').textContent = '請至少選一個乘數'; return; }
     $('startMsg').textContent = '';
-    store.set('wm_tables', [...selected]); store.set('wm_mode', mode); store.set('wm_speed', speedSet);
+    store.set('wm_tables', [...selected]); store.set('wm_speed', speedSet);
     score = hits = misses = escaped = 0; timeLeft = GAME_SEC; review = []; sinceSwitch = 0; recent = []; quitEarly = false;
     holes.forEach(h => { clearTimeout(h.timer); h.busy = false; h.el.classList.remove('up', 'good', 'badhit', 'hit'); });
-    setTarget(mode === 'wrong' ? 'wrong' : 'right', false);
+    setTarget('right', false);
     ['startPanel', 'endPanel', 'pausePanel'].forEach(id => $(id).hidden = true);
     running = true; paused = false;
     beep([523], .01);
@@ -390,11 +382,6 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
     tick = setInterval(() => {
       if (!running || paused) return;
       timeLeft -= .25; sinceSwitch += .25;
-      if (mode === 'mix' && sinceSwitch >= SWITCH_SEC && timeLeft > 1){
-        sinceSwitch = 0;
-        holes.forEach(h => { if (h.busy) goDown(h, false); });
-        setTarget(targetType === 'right' ? 'wrong' : 'right', true);
-      }
       hud();
       if (timeLeft <= 0) finish();
     }, 250);
